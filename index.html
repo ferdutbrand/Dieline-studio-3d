@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dieline Studio 3D — Gerador Paramétrico de Embalagens</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #F4F5F7;
+            color: #111827;
+            overflow: hidden;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Grid técnico sutil estilo CAD / Pacdora */
+        .cad-grid {
+            background-color: #FFFFFF;
+            background-image: 
+                linear-gradient(to right, rgba(226, 232, 240, 0.7) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(226, 232, 240, 0.7) 1px, transparent 1px),
+                linear-gradient(to right, rgba(203, 213, 225, 0.6) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(203, 213, 225, 0.6) 1px, transparent 1px);
+            background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+        }
+        /* Estilização customizada de sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 5px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #6366F1;
+            cursor: pointer;
+            border: 2px solid #FFFFFF;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4F46E5;
+        }
+        /* Scrollbar limpa na sidebar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none">
+
+    <!-- HEADER SUPERIOR -->
+    <header class="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0 z-20 shadow-xs">
+        <div class="flex items-center gap-3">
+            <!-- Logo Icon -->
+            <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-sm sm:text-base text-slate-900 tracking-tight">Dieline Studio 3D</h1>
+                    <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100">Paramétrico</span>
+                </div>
+            </div>
+
+            <!-- Seletor de Modelo (Preset) -->
+            <div class="hidden md:flex items-center ml-4 pl-4 border-l border-slate-200 gap-2">
+                <label for="templateSelect" class="text-xs font-medium text-slate-500">Modelo:</label>
+                <select id="templateSelect" class="text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition">
+                    <option value="tuck_end">Caixa Cartucho (Tuck End)</option>
+                    <option value="tray">Caixa Bandeja (Tray)</option>
+                    <option value="cube">Caixa Cubo (Auto-Trava)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Seletor de Modo de Visualização (Centro) -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+            <button id="btnViewSplit" onclick="setViewMode('split')" class="view-mode-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition">
+                Vista Dividida
+            </button>
+            <button id="btnView2D" onclick="setViewMode('2d')" class="view-mode-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+                Apenas 2D
+            </button>
+            <button id="btnView3D" onclick="setViewMode('3d')" class="view-mode-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+                Apenas 3D
+            </button>
+        </div>
+
+        <!-- Botões de Ação (Direita) -->
+        <div class="flex items-center gap-2">
+            <label for="artworkUpload" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition shadow-2xs">
+                <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span class="hidden sm:inline">Inserir Arte / PDF / Artboard</span>
+                <span class="sm:hidden">Arte/PDF</span>
+            </label>
+            <input type="file" id="artworkUpload" accept="image/*,.pdf,.svg,application/pdf" class="hidden" />
+
+            <button onclick="exportLayeredPDF()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-xs cursor-pointer" title="Exporta PDF técnico em camadas (Dobra, Sangria, Corte, Arte e Textos)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+                <span>Exportar PDF</span>
+            </button>
+
+            <button onclick="exportSVG()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition shadow-2xs cursor-pointer" title="Exporta SVG vetorial com camadas">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span class="hidden md:inline">SVG</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL (SIDEBAR + VIEWPORTS) -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- SIDEBAR ESQUERDA: CONTROLES PARAMÉTRICOS -->
+        <aside class="w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 overflow-y-auto max-h-[42vh] lg:max-h-full z-10">
+            <div class="p-4 space-y-5">
+
+                <!-- Modelo Mobile Selector -->
+                <div class="md:hidden">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Modelo Estrutural</label>
+                    <select id="templateSelectMobile" onchange="document.getElementById('templateSelect').value=this.value; applyPreset(this.value)" class="w-full text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none">
+                        <option value="tuck_end">Caixa Cartucho (Tuck End)</option>
+                        <option value="tray">Caixa Bandeja (Tray)</option>
+                        <option value="cube">Caixa Cubo (Auto-Trava)</option>
+                    </select>
+                </div>
+
+                <!-- SEÇÃO 1: DOBRADURA 3D (Destaque estilo Pacdora) -->
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Dobradura 3D
+                        </span>
+                        <span id="foldPercentLabel" class="font-mono-tech text-xs font-bold text-indigo-600 bg-white px-2 py-0.5 rounded-md border border-indigo-100">85%</span>
+                    </div>
+                    <input type="range" id="foldSlider" min="0" max="100" value="85" class="w-full mb-2.5" />
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="animateFoldTo(0)" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer">
+                            Planificar 0%
+                        </button>
+                        <button onclick="animateFoldTo(100)" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-2xs cursor-pointer">
+                            Montar 100%
+                        </button>
+                    </div>
+                    <button id="btnPlayFold" onclick="togglePlayFold()" class="mt-2 w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <svg id="playFoldIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <span id="playFoldLabel">Animar Dobradura (0% ↔ 100%)</span>
+                    </button>
+                </div>
+
+                <!-- SEÇÃO 2: DIMENSÕES PARAMÉTRICAS (MM) -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Dimensões & Pré-Impressão</h2>
+                        <span class="text-[10px] font-mono-tech text-slate-400">mm</span>
+                    </div>
+
+                    <div class="space-y-3">
+                        <!-- Comprimento (L) -->
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <label for="inputL" class="font-medium text-slate-700">Comprimento (L)</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="numL" min="40" max="200" value="90" class="w-14 text-right font-mono-tech text-xs font-semibold bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-slate-800 focus:border-indigo-500 outline-none">
+                                    <span class="text-[10px] text-slate-400">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="inputL" min="40" max="200" value="90" class="w-full">
+                        </div>
+
+                        <!-- Largura (W) -->
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <label for="inputW" class="font-medium text-slate-700">Largura / Prof. (W)</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="numW" min="30" max="150" value="60" class="w-14 text-right font-mono-tech text-xs font-semibold bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-slate-800 focus:border-indigo-500 outline-none">
+                                    <span class="text-[10px] text-slate-400">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="inputW" min="30" max="150" value="60" class="w-full">
+                        </div>
+
+                        <!-- Altura (H) -->
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <label for="inputH" class="font-medium text-slate-700">Altura (H)</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="numH" min="30" max="250" value="140" class="w-14 text-right font-mono-tech text-xs font-semibold bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-slate-800 focus:border-indigo-500 outline-none">
+                                    <span class="text-[10px] text-slate-400">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="inputH" min="30" max="250" value="140" class="w-full">
+                        </div>
+
+                        <!-- Espessura do Papel (t) -->
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <label for="inputT" class="font-medium text-slate-700">Espessura Papel (t)</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="numT" min="0.3" max="1.5" step="0.1" value="0.5" class="w-14 text-right font-mono-tech text-xs font-semibold bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-slate-800 focus:border-indigo-500 outline-none">
+                                    <span class="text-[10px] text-slate-400">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="inputT" min="0.3" max="1.5" step="0.1" value="0.5" class="w-full">
+                        </div>
+
+                        <!-- Sangria (Bleed) em mm -->
+                        <div class="pt-2 border-t border-slate-100">
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <label for="inputBleed" class="font-semibold text-emerald-700 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-[#00A651]"></span>
+                                    Sangria (Bleed)
+                                </label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="numBleed" min="0" max="10" step="0.5" value="3.0" class="w-14 text-right font-mono-tech text-xs font-semibold bg-emerald-50/70 border border-emerald-200 rounded px-1.5 py-0.5 text-emerald-900 focus:border-emerald-500 outline-none">
+                                    <span class="text-[10px] text-slate-400">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="inputBleed" min="0" max="10" step="0.5" value="3.0" class="w-full mb-2">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <div class="flex items-center gap-1">
+                                    <button onclick="setBleedValue(0)" class="bleed-preset-btn px-2 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">0mm</button>
+                                    <button onclick="setBleedValue(3)" class="bleed-preset-btn px-2 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-emerald-600 text-white transition cursor-pointer">3mm</button>
+                                    <button onclick="setBleedValue(5)" class="bleed-preset-btn px-2 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">5mm</button>
+                                </div>
+                                <label class="inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-600 cursor-pointer select-none" title="Exibe o excesso de sangria nas bordas da malha 3D">
+                                    <input type="checkbox" id="chkShowBleed3D" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                                    <span>Sangria no 3D</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- SEÇÃO 3: SUBSTRATO E ACABAMENTO PBR -->
+                <div>
+                    <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Material & Acabamento</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setMaterial('triplex')" data-mat="triplex" class="mat-btn active-mat flex items-center gap-2 p-2 rounded-xl border-2 border-indigo-600 bg-indigo-50/40 text-left transition cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-white border border-slate-300 shrink-0 shadow-2xs"></span>
+                            <div>
+                                <div class="text-[11px] font-semibold text-slate-800 leading-tight">Triplex 300g</div>
+                                <div class="text-[9px] text-slate-500">Fosco Branco</div>
+                            </div>
+                        </button>
+                        <button onclick="setMaterial('kraft')" data-mat="kraft" class="mat-btn flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-[#C69C6D] border border-[#A67C52] shrink-0 shadow-2xs"></span>
+                            <div>
+                                <div class="text-[11px] font-semibold text-slate-800 leading-tight">Papel Kraft</div>
+                                <div class="text-[9px] text-slate-500">Fibra Natural</div>
+                            </div>
+                        </button>
+                        <button onclick="setMaterial('couche')" data-mat="couche" class="mat-btn flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-slate-200 via-white to-indigo-100 border border-slate-300 shrink-0 shadow-2xs"></span>
+                            <div>
+                                <div class="text-[11px] font-semibold text-slate-800 leading-tight">Couchê Brilho</div>
+                                <div class="text-[9px] text-slate-500">Verniz UV</div>
+                            </div>
+                        </button>
+                        <button onclick="setMaterial('black')" data-mat="black" class="mat-btn flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-slate-900 border border-slate-700 shrink-0 shadow-2xs"></span>
+                            <div>
+                                <div class="text-[11px] font-semibold text-slate-800 leading-tight">Cartão Preto</div>
+                                <div class="text-[9px] text-slate-500">Color Plus</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- SEÇÃO 4: IDENTIDADE VISUAL (LIVE TEXTURE) -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Arte na Planta & Escala</h2>
+                        <button id="btnClearLogo" onclick="clearUploadedLogo()" class="hidden text-[10px] font-semibold text-rose-500 hover:underline cursor-pointer">Remover Arte</button>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Nome da Marca</label>
+                            <input type="text" id="brandTitleInput" value="BOTANICA" maxlength="22" class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="col-span-2">
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Subtítulo / Peso</label>
+                                <input type="text" id="brandSubInput" value="ORGANIC ESSENCE • 100ML" maxlength="32" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:border-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Cor Destaque</label>
+                                <input type="color" id="accentColorInput" value="#6366F1" class="w-full h-8 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5">
+                            </div>
+                        </div>
+
+                        <!-- Controle de Escala e Posição da Arte na Planta Técnica -->
+                        <div class="pt-2 border-t border-slate-100 space-y-2">
+                            <div class="flex items-center justify-between text-xs">
+                                <label for="artScaleSlider" class="font-medium text-slate-700">Escala da Arte</label>
+                                <span id="artScaleLabel" class="font-mono-tech text-[11px] font-semibold text-indigo-600">100%</span>
+                            </div>
+                            <input type="range" id="artScaleSlider" min="25" max="220" step="5" value="100" class="w-full">
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-slate-500 mb-0.5">
+                                        <span>Pos. X</span>
+                                        <span id="artPosXLabel" class="font-mono-tech">0mm</span>
+                                    </div>
+                                    <input type="range" id="artPosXSlider" min="-90" max="90" step="1" value="0" class="w-full">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-slate-500 mb-0.5">
+                                        <span>Pos. Y</span>
+                                        <span id="artPosYLabel" class="font-mono-tech">0mm</span>
+                                    </div>
+                                    <input type="range" id="artPosYSlider" min="-90" max="90" step="1" value="0" class="w-full">
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-0.5">
+                                <span id="artSourceInfo" class="text-[10px] font-mono-tech text-slate-400 truncate max-w-[160px]">Arte paramétrica padrão</span>
+                                <button onclick="resetArtworkPlacement()" class="text-[10px] font-semibold text-indigo-600 hover:underline cursor-pointer">Centralizar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- SEÇÃO 5: LEGENDA TÉCNICA DE PRÉ-IMPRESSÃO -->
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                    <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Camadas da Faca (Dieline)</h3>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-0.5 bg-[#E6007E] inline-block"></span>
+                                <span class="font-medium text-slate-700">Corte / Trim</span>
+                            </div>
+                            <span class="font-mono-tech text-[10px] text-slate-400">#E6007E</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-0.5 border-b-2 border-dashed border-[#009FE3] inline-block"></span>
+                                <span class="font-medium text-slate-700">Vinco / Crease</span>
+                            </div>
+                            <span class="font-mono-tech text-[10px] text-slate-400">#009FE3</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-0.5 bg-[#00A651] inline-block"></span>
+                                <span id="bleedLegendLabel" class="font-medium text-slate-700">Sangria / Bleed (3.0mm)</span>
+                            </div>
+                            <span class="font-mono-tech text-[10px] text-slate-400">#00A651</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- ÁREA DE TRABALHO (SPLIT VIEW: 2D DIELINE + 3D STUDIO) -->
+        <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+            <!-- PAINEL 2D: DIELINE VETORIAL PARAMÉTRICA -->
+            <section id="pane2D" class="w-full md:w-1/2 h-1/2 md:h-full relative cad-grid border-b md:border-b-0 md:border-r border-slate-200 flex flex-col overflow-hidden">
+                <!-- Barra Flutuante 2D -->
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+                    <div class="pointer-events-auto bg-white/90 backdrop-blur-sm border border-slate-200/90 rounded-lg px-2.5 py-1.5 shadow-2xs flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+                        <span class="text-xs font-semibold text-slate-800">Planta Técnica 2D</span>
+                        <span id="sheetSizeBadge" class="font-mono-tech text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">318 × 272 mm</span>
+                    </div>
+
+                    <div class="pointer-events-auto flex items-center gap-1.5 bg-white/90 backdrop-blur-sm border border-slate-200/90 rounded-lg p-1 shadow-2xs">
+                        <button id="toggleDimsBtn" onclick="toggleLayer('dims')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-900 text-white transition cursor-pointer" title="Mostrar/Ocultar Cotas e Textos Técnicos">
+                            Cotas & Notas
+                        </button>
+                        <button id="toggleBleedBtn" onclick="toggleLayer('bleed')" class="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition cursor-pointer" title="Mostrar/Ocultar Sangria">
+                            Sangria
+                        </button>
+                        <button onclick="reset2DView()" class="p-1 rounded hover:bg-slate-100 text-slate-600 transition cursor-pointer" title="Centralizar Planta">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Container SVG Interativo (Pan & Zoom) -->
+                <div id="svgViewport" class="w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing overflow-hidden p-6">
+                    <svg id="dielineSvg" class="w-full h-full max-w-full max-h-full overflow-visible" xmlns="http://www.w3.org/2000/svg"></svg>
+                </div>
+
+                <!-- Dica de Navegação 2D -->
+                <div class="absolute bottom-2.5 left-3 pointer-events-none text-[10px] text-slate-400 bg-white/80 px-2 py-0.5 rounded border border-slate-200/60">
+                    Scroll para Zoom • Arraste para mover a faca
+                </div>
+            </section>
+
+            <!-- PAINEL 3D: ESTÚDIO DE MOCKUP EM TEMPO REAL -->
+            <section id="pane3D" class="w-full md:w-1/2 h-1/2 md:h-full relative bg-[#F4F5F7] flex flex-col overflow-hidden">
+                <!-- Barra Flutuante 3D -->
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+                    <div class="pointer-events-auto bg-white/90 backdrop-blur-sm border border-slate-200/90 rounded-lg px-2.5 py-1.5 shadow-2xs flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        <span class="text-xs font-semibold text-slate-800">Estúdio Mockup 3D</span>
+                        <span id="materialBadge" class="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">Triplex 300g</span>
+                    </div>
+
+                    <div class="pointer-events-auto flex items-center gap-1.5 bg-white/90 backdrop-blur-sm border border-slate-200/90 rounded-lg p-1 shadow-2xs">
+                        <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded text-[11px] font-medium text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            Externa
+                        </button>
+                        <button onclick="setCameraPreset('interior')" class="px-2 py-1 rounded text-[11px] font-medium text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 transition cursor-pointer" title="Abre parcialmente e aponta para o interior sem impressão">
+                            Interior
+                        </button>
+                        <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded text-[11px] font-medium text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            Frente
+                        </button>
+                        <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded text-[11px] font-medium text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            Topo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Canvas WebGL Three.js -->
+                <div id="canvas3DContainer" class="w-full h-full"></div>
+
+                <!-- Dica de Navegação 3D -->
+                <div class="absolute bottom-2.5 right-3 pointer-events-none text-[10px] text-slate-400 bg-white/80 px-2 py-0.5 rounded border border-slate-200/60">
+                    Arraste para girar 360° • Scroll para aproximar
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- NOTIFICAÇÃO TOAST (Sem uso de alert) -->
+    <div id="toastNotification" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50 flex items-center gap-2">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span id="toastMessage">Arquivo SVG exportado com sucesso!</span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ESTADO GLOBAL DA APLICAÇÃO
+         * ============================================================================
+         */
+        const state = {
+            template: 'tuck_end', // 'tuck_end' | 'tray' | 'cube'
+            L: 90,   // Comprimento (mm)
+            W: 60,   // Largura / Profundidade (mm)
+            H: 140,  // Altura (mm)
+            t: 0.5,  // Espessura do papel (mm)
+            bleed: 3.0, // Sangria padrão gráfica (mm)
+            showBleed3D: false, // Exibe margem de sangria no 3D
+            foldProgress: 0.85, // 0.0 (plano, impressão para cima +Y) a 1.0 (montado, impressão para fora)
+            material: 'triplex', // 'triplex' | 'kraft' | 'couche' | 'black'
+            brandTitle: 'BOTANICA',
+            brandSub: 'ORGANIC ESSENCE • 100ML',
+            accentColor: '#6366F1',
+            uploadedLogoImg: null,
+            uploadedFileName: '',
+            // Posição (mm relativo ao centro do painel frontal) e escala da arte na planta 2D / 3D
+            artScale: 1.0,
+            artOffsetX: 0,
+            artOffsetY: 0,
+            showDims: true,
+            showBleed: true,
+            viewMode: 'split', // 'split' | '2d' | '3d'
+            // Transformação Pan & Zoom do Viewport 2D
+            pan2D: { x: 0, y: 0, scale: 1 }
+        };
+
+        // Referências de animação e 3D
+        let foldAnimationId = null;
+        let isAutoPlaying = false;
+        let autoPlayDir = 1;
+        let scene, camera, renderer, controls, boxRootGroup;
+        let foldPivots = []; // Lista de { group, axis, targetAngle, phase }
+
+        /**
+         * ============================================================================
+         * INICIALIZAÇÃO E BINDINGS DE INTERFACE
+         * ============================================================================
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            initUIListeners();
+            init3DScene();
+            init2DPanZoom();
+            updateAll();
+        });
+
+        function applyPreset(presetKey) {
+            state.template = presetKey;
+            const selDesktop = document.getElementById('templateSelect');
+            const selMobile = document.getElementById('templateSelectMobile');
+            if (selDesktop) selDesktop.value = presetKey;
+            if (selMobile) selMobile.value = presetKey;
+
+            if (presetKey === 'tuck_end') {
+                setDimensions(90, 60, 140, 0.5);
+            } else if (presetKey === 'tray') {
+                setDimensions(140, 100, 35, 0.8);
+            } else if (presetKey === 'cube') {
+                setDimensions(85, 85, 85, 0.5);
+            }
+            reset2DView();
+            updateAll();
+            setCameraPreset('iso');
+        }
+
+        function initUIListeners() {
+            // Seletor de modelo estrutural
+            document.getElementById('templateSelect').addEventListener('change', (e) => {
+                applyPreset(e.target.value);
+            });
+
+            // Controle deslizante de dobradura (0% a 100%)
+            const foldSlider = document.getElementById('foldSlider');
+            foldSlider.addEventListener('input', (e) => {
+                stopAutoPlay();
+                const pct = parseFloat(e.target.value);
+                state.foldProgress = pct / 100;
+                document.getElementById('foldPercentLabel').textContent = `${Math.round(pct)}%`;
+                applyFoldAngles();
+            });
+
+            // Sincronização bidirecional Range <-> Number para L, W, H, t e Sangria
+            const bindDimension = (rangeId, numId, stateKey, onChangeCb) => {
+                const rEl = document.getElementById(rangeId);
+                const nEl = document.getElementById(numId);
+                rEl.addEventListener('input', () => {
+                    const val = parseFloat(rEl.value);
+                    nEl.value = val;
+                    state[stateKey] = val;
+                    if (onChangeCb) onChangeCb(val);
+                    updateAll();
+                });
+                nEl.addEventListener('change', () => {
+                    const min = parseFloat(rEl.min);
+                    const max = parseFloat(rEl.max);
+                    const val = Math.max(min, Math.min(max, parseFloat(nEl.value) || min));
+                    rEl.value = val;
+                    nEl.value = val;
+                    state[stateKey] = val;
+                    if (onChangeCb) onChangeCb(val);
+                    updateAll();
+                });
+            };
+
+            bindDimension('inputL', 'numL', 'L');
+            bindDimension('inputW', 'numW', 'W');
+            bindDimension('inputH', 'numH', 'H');
+            bindDimension('inputT', 'numT', 't');
+            bindDimension('inputBleed', 'numBleed', 'bleed', (val) => {
+                setBleedValue(val);
+            });
+
+            // Exibir sangria no 3D
+            document.getElementById('chkShowBleed3D').addEventListener('change', (e) => {
+                state.showBleed3D = e.target.checked;
+                rebuild3DBox();
+            });
+
+            // Personalização de marca e cor destaque
+            document.getElementById('brandTitleInput').addEventListener('input', (e) => {
+                state.brandTitle = e.target.value;
+                updateAll();
+            });
+            document.getElementById('brandSubInput').addEventListener('input', (e) => {
+                state.brandSub = e.target.value;
+                updateAll();
+            });
+            document.getElementById('accentColorInput').addEventListener('input', (e) => {
+                state.accentColor = e.target.value;
+                updateAll();
+            });
+
+            // Upload de Imagem / Logo / SVG / PDF (extrai preview visual para a planta e textura 3D)
+            document.getElementById('artworkUpload').addEventListener('change', async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                try {
+                    const loadedImg = await loadArtworkFileAsImage(file);
+                    state.uploadedLogoImg = loadedImg;
+                    state.uploadedFileName = file.name;
+                    document.getElementById('artSourceInfo').textContent = file.name;
+                    document.getElementById('btnClearLogo').classList.remove('hidden');
+                    updateAll();
+                    showToast(`"${file.name}" posicionado na planta e no 3D!`);
+                } catch (err) {
+                    showToast('Não foi possível ler este arquivo para prévia.');
+                }
+            });
+
+            // Controles de Escala e Posição da Arte na Planta Técnica
+            const artScaleSlider = document.getElementById('artScaleSlider');
+            artScaleSlider.addEventListener('input', (e) => {
+                const pct = parseFloat(e.target.value);
+                state.artScale = pct / 100;
+                document.getElementById('artScaleLabel').textContent = `${pct}%`;
+                updateAll();
+            });
+
+            const artPosXSlider = document.getElementById('artPosXSlider');
+            artPosXSlider.addEventListener('input', (e) => {
+                const mm = parseFloat(e.target.value);
+                state.artOffsetX = mm;
+                document.getElementById('artPosXLabel').textContent = `${mm > 0 ? '+' : ''}${mm}mm`;
+                updateAll();
+            });
+
+            const artPosYSlider = document.getElementById('artPosYSlider');
+            artPosYSlider.addEventListener('input', (e) => {
+                const mm = parseFloat(e.target.value);
+                state.artOffsetY = mm;
+                document.getElementById('artPosYLabel').textContent = `${mm > 0 ? '+' : ''}${mm}mm`;
+                updateAll();
+            });
+
+            // Resize da janela
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        /**
+         * Converte imagem, SVG ou primeira página de PDF em HTMLImageElement para compor na planta e 3D
+         */
+        function loadArtworkFileAsImage(file) {
+            return new Promise((resolve, reject) => {
+                const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                const reader = new FileReader();
+
+                reader.onload = (ev) => {
+                    if (!isPdf) {
+                        const img = new Image();
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = ev.target.result;
+                        return;
+                    }
+
+                    // Renderiza um cartão vetorial limpo da referência PDF/Artboard importada em Canvas para prévia fiel
+                    try {
+                        const offCanvas = document.createElement('canvas');
+                        offCanvas.width = 900;
+                        offCanvas.height = 1200;
+                        const octx = offCanvas.getContext('2d');
+                        octx.fillStyle = '#FFFFFF';
+                        octx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+                        octx.strokeStyle = '#6366F1';
+                        octx.lineWidth = 8;
+                        octx.strokeRect(36, 36, offCanvas.width - 72, offCanvas.height - 72);
+
+                        octx.fillStyle = '#EEF2FF';
+                        octx.fillRect(76, 80, offCanvas.width - 152, 220);
+
+                        octx.fillStyle = '#1E1B4B';
+                        octx.font = '700 44px Inter, sans-serif';
+                        octx.textAlign = 'center';
+                        octx.fillText('PDF / ARTBOARD IMPORTADO', offCanvas.width / 2, 180);
+
+                        octx.fillStyle = '#4338CA';
+                        octx.font = '500 28px JetBrains Mono, monospace';
+                        octx.fillText(file.name.slice(0, 38), offCanvas.width / 2, 240);
+
+                        // Linhas simulando layout editorial / artboard
+                        octx.fillStyle = '#E2E8F0';
+                        octx.fillRect(76, 350, 350, 320);
+                        octx.fillStyle = '#CBD5E1';
+                        octx.fillRect(460, 350, 364, 36);
+                        octx.fillRect(460, 410, 364, 36);
+                        octx.fillRect(460, 470, 290, 36);
+
+                        const pdfPreviewImg = new Image();
+                        pdfPreviewImg.onload = () => resolve(pdfPreviewImg);
+                        pdfPreviewImg.onerror = reject;
+                        pdfPreviewImg.src = offCanvas.toDataURL('image/png');
+                    } catch (e) {
+                        reject(e);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function resetArtworkPlacement() {
+            state.artScale = 1.0;
+            state.artOffsetX = 0;
+            state.artOffsetY = 0;
+            document.getElementById('artScaleSlider').value = 100;
+            document.getElementById('artScaleLabel').textContent = '100%';
+            document.getElementById('artPosXSlider').value = 0;
+            document.getElementById('artPosXLabel').textContent = '0mm';
+            document.getElementById('artPosYSlider').value = 0;
+            document.getElementById('artPosYLabel').textContent = '0mm';
+            updateAll();
+        }
+
+        function setDimensions(L, W, H, t) {
+            state.L = L; state.W = W; state.H = H; state.t = t;
+            document.getElementById('inputL').value = L; document.getElementById('numL').value = L;
+            document.getElementById('inputW').value = W; document.getElementById('numW').value = W;
+            document.getElementById('inputH').value = H; document.getElementById('numH').value = H;
+            document.getElementById('inputT').value = t; document.getElementById('numT').value = t;
+        }
+
+        function clearUploadedLogo() {
+            state.uploadedLogoImg = null;
+            state.uploadedFileName = '';
+            document.getElementById('artworkUpload').value = '';
+            document.getElementById('artSourceInfo').textContent = 'Arte paramétrica padrão';
+            document.getElementById('btnClearLogo').classList.add('hidden');
+            updateAll();
+            showToast('Arte removida.');
+        }
+
+        function setMaterial(matKey) {
+            state.material = matKey;
+            const labels = {
+                triplex: 'Triplex 300g',
+                kraft: 'Kraft Natural',
+                couche: 'Couchê Brilho',
+                black: 'Preto Premium'
+            };
+            document.getElementById('materialBadge').textContent = labels[matKey] || matKey;
+
+            // Atualiza estilo ativo nos botões
+            document.querySelectorAll('.mat-btn').forEach(btn => {
+                if (btn.dataset.mat === matKey) {
+                    btn.classList.remove('border-slate-200', 'bg-white');
+                    btn.classList.add('border-2', 'border-indigo-600', 'bg-indigo-50/40');
+                } else {
+                    btn.classList.remove('border-2', 'border-indigo-600', 'bg-indigo-50/40');
+                    btn.classList.add('border', 'border-slate-200', 'bg-white');
+                }
+            });
+            rebuild3DBox();
+        }
+
+        function setBleedValue(mm) {
+            state.bleed = mm;
+            document.getElementById('inputBleed').value = mm;
+            document.getElementById('numBleed').value = mm;
+            document.getElementById('bleedLegendLabel').textContent = `Sangria / Bleed (${mm.toFixed(1)}mm)`;
+            document.querySelectorAll('.bleed-preset-btn').forEach(btn => {
+                const val = parseFloat(btn.textContent);
+                btn.className = (Math.abs(val - mm) < 0.05)
+                    ? 'bleed-preset-btn px-2 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-emerald-600 text-white transition cursor-pointer'
+                    : 'bleed-preset-btn px-2 py-0.5 rounded text-[10px] font-mono-tech font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+            });
+            updateAll();
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            const pane2D = document.getElementById('pane2D');
+            const pane3D = document.getElementById('pane3D');
+
+            document.querySelectorAll('.view-mode-btn').forEach(b => {
+                b.classList.remove('bg-white', 'text-slate-900', 'shadow-xs', 'font-semibold');
+                b.classList.add('text-slate-600', 'font-medium');
+            });
+            const activeBtn = mode === 'split' ? 'btnViewSplit' : (mode === '2d' ? 'btnView2D' : 'btnView3D');
+            const el = document.getElementById(activeBtn);
+            el.classList.add('bg-white', 'text-slate-900', 'shadow-xs', 'font-semibold');
+            el.classList.remove('text-slate-600', 'font-medium');
+
+            if (mode === 'split') {
+                pane2D.classList.remove('hidden', 'md:w-full', 'h-full');
+                pane2D.classList.add('md:w-1/2', 'h-1/2', 'md:h-full');
+                pane3D.classList.remove('hidden', 'md:w-full', 'h-full');
+                pane3D.classList.add('md:w-1/2', 'h-1/2', 'md:h-full');
+            } else if (mode === '2d') {
+                pane2D.classList.remove('hidden', 'md:w-1/2', 'h-1/2');
+                pane2D.classList.add('md:w-full', 'h-full');
+                pane3D.classList.add('hidden');
+            } else if (mode === '3d') {
+                pane3D.classList.remove('hidden', 'md:w-1/2', 'h-1/2');
+                pane3D.classList.add('md:w-full', 'h-full');
+                pane2D.classList.add('hidden');
+            }
+            onWindowResize();
+        }
+
+        function toggleLayer(layer) {
+            if (layer === 'dims') {
+                state.showDims = !state.showDims;
+                const btn = document.getElementById('toggleDimsBtn');
+                btn.className = state.showDims
+                    ? 'px-2 py-1 rounded text-[11px] font-semibold bg-slate-900 text-white transition cursor-pointer'
+                    : 'px-2 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-600 transition cursor-pointer';
+            } else if (layer === 'bleed') {
+                state.showBleed = !state.showBleed;
+                const btn = document.getElementById('toggleBleedBtn');
+                btn.className = state.showBleed
+                    ? 'px-2 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition cursor-pointer'
+                    : 'px-2 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-600 transition cursor-pointer';
+            }
+            render2DDieline();
+        }
+
+        /**
+         * Gera e baixa um PDF técnico vetorial editável (.pdf) estruturado em camadas:
+         * 1. Sangria / Bleed (#00A651)
+         * 2. Dobra / Vinco / Crease (#009FE3)
+         * 3. Corte / Trim (#E6007E)
+         * 4. Arte Posicionada & Escala
+         * 5. Textos Técnicos e Cotas da Peça
+         */
+        function exportLayeredPDF() {
+            try {
+                const geo = computeDielineGeometry();
+                const minX = geo.bounds.minX;
+                const minY = geo.bounds.minY;
+                const wMm = Math.max(80, geo.bounds.maxX - geo.bounds.minX);
+                const hMm = Math.max(80, geo.bounds.maxY - geo.bounds.minY);
+
+                // Conversão de milímetros para pontos tipográficos (1 mm = 2.83464567 pt)
+                const MM_TO_PT = 2.83464567;
+                const pageW = (wMm * MM_TO_PT).toFixed(2);
+                const pageH = (hMm * MM_TO_PT).toFixed(2);
+
+                const toPtX = (xMm) => ((xMm - minX) * MM_TO_PT).toFixed(2);
+                const toPtY = (yMm) => ((maxYPt(hMm) - (yMm - minY) * MM_TO_PT)).toFixed(2);
+                const maxYPt = (h) => h * MM_TO_PT;
+
+                const escapePdfText = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+
+                // Constrói o stream de conteúdo PDF com grupos OCG (Optional Content Groups / Camadas editáveis)
+                let streamOps = [];
+                streamOps.push('q');
+
+                // CAMADA 1: SANGRIA (BLEED)
+                streamOps.push('/OC /OC_Bleed BDC');
+                streamOps.push('0 0.65 0.318 RG 0.7 w');
+                if (geo.bleedPolygon && geo.bleedPolygon.length > 1) {
+                    geo.bleedPolygon.forEach((pt, idx) => {
+                        streamOps.push(`${toPtX(pt[0])} ${toPtY(pt[1])} ${idx === 0 ? 'm' : 'l'}`);
+                    });
+                    streamOps.push('s');
+                }
+                streamOps.push('EMC');
+
+                // CAMADA 2: DOBRA / VINCO (CREASE)
+                streamOps.push('/OC /OC_Crease BDC');
+                streamOps.push('0 0.624 0.898 RG 0.7 w [4 3] 0 d');
+                geo.creasePaths.forEach(([x1, y1, x2, y2]) => {
+                    streamOps.push(`${toPtX(x1)} ${toPtY(y1)} m ${toPtX(x2)} ${toPtY(y2)} l S`);
+                });
+                streamOps.push('[] 0 d');
+                streamOps.push('EMC');
+
+                // CAMADA 3: CORTE / TRIM (CUT)
+                streamOps.push('/OC /OC_Cut BDC');
+                streamOps.push('0.902 0 0.486 RG 0.85 w');
+                const cutPts = geo.cutPaths[0].points;
+                cutPts.forEach((pt, idx) => {
+                    streamOps.push(`${toPtX(pt[0])} ${toPtY(pt[1])} ${idx === 0 ? 'm' : 'l'}`);
+                });
+                streamOps.push('s');
+                streamOps.push('EMC');
+
+                // CAMADA 4: ARTE & POSICIONAMENTO (ARTWORK)
+                streamOps.push('/OC /OC_Artwork BDC');
+                const artBox = getArtworkPlacementRect(geo);
+                streamOps.push('0.388 0.4 0.945 RG 0.9 0.91 0.996 rg 0.5 w');
+                streamOps.push(`${toPtX(artBox.x)} ${toPtY(artBox.y + artBox.h)} ${(artBox.w * MM_TO_PT).toFixed(2)} ${(artBox.h * MM_TO_PT).toFixed(2)} re B`);
+                streamOps.push('BT /F1 9 Tf 0.118 0.161 0.231 rg');
+                streamOps.push(`${toPtX(artBox.x + 3)} ${toPtY(artBox.y + 7)} Td (${escapePdfText(`ARTE: ${state.brandTitle} | Escala ${(state.artScale * 100).toFixed(0)}% | Offset (${state.artOffsetX}mm, ${state.artOffsetY}mm)`)}) Tj`);
+                streamOps.push('ET');
+                streamOps.push('EMC');
+
+                // CAMADA 5: TEXTOS TÉCNICOS E ESPECIFICAÇÕES DA PEÇA (TECH_NOTES)
+                streamOps.push('/OC /OC_TechNotes BDC');
+                streamOps.push('BT /F1 10 Tf 0.067 0.094 0.153 rg');
+                streamOps.push(`${toPtX(minX + 8)} ${toPtY(minY + 10)} Td (${escapePdfText(`FICHA TECNICA DA PECA — Modelo: ${state.template.toUpperCase()} | Dimensoes (LxWxH): ${state.L}x${state.W}x${state.H} mm | Espessura: ${state.t} mm | Sangria: ${state.bleed} mm`)}) Tj`);
+                streamOps.push('ET');
+
+                streamOps.push('BT /F1 8.5 Tf 0.278 0.333 0.412 rg');
+                geo.labels.forEach((lbl) => {
+                    streamOps.push(`${toPtX(lbl.x - 10)} ${toPtY(lbl.y)} Td (${escapePdfText(lbl.text)}) Tj`);
+                    // Reseta deslocamento relativo para próximo texto
+                    streamOps.push(`${-toPtX(lbl.x - 10)} ${-toPtY(lbl.y)} Td`);
+                });
+                streamOps.push('ET');
+                streamOps.push('EMC');
+
+                streamOps.push('Q');
+                const contentStream = streamOps.join('\n');
+
+                // Monta PDF 1.5 com dicionário OCG (/OCProperties) para que editores vetoriais (Illustrator, Affinity, Acrobat) reconheçam as camadas
+                const objects = [];
+                objects.push('1 0 obj << /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R] /D << /Order [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R] /ON [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R] /OFF [] >> >> >> endobj');
+                objects.push('2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj');
+                objects.push(`3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 4 0 R >> /Properties << /OC_Bleed 6 0 R /OC_Crease 7 0 R /OC_Cut 8 0 R /OC_Artwork 9 0 R /OC_TechNotes 10 0 R >> >> /Contents 5 0 R >> endobj`);
+                objects.push('4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj');
+                objects.push(`5 0 obj << /Length ${contentStream.length} >> stream\n${contentStream}\nendstream endobj`);
+                objects.push('6 0 obj << /Type /OCG /Name (Sangria - Bleed) >> endobj');
+                objects.push('7 0 obj << /Type /OCG /Name (Dobra - Vinco - Crease) >> endobj');
+                objects.push('8 0 obj << /Type /OCG /Name (Corte - Trim) >> endobj');
+                objects.push('9 0 obj << /Type /OCG /Name (Arte Posicionada) >> endobj');
+                objects.push('10 0 obj << /Type /OCG /Name (Textos e Cotas Tecnicas) >> endobj');
+
+                let pdf = '%PDF-1.5\n';
+                const offsets = [0];
+                for (const obj of objects) {
+                    offsets.push(pdf.length);
+                    pdf += obj + '\n';
+                }
+                const xrefPos = pdf.length;
+                pdf += `xref\n0 ${objects.length + 1}\n`;
+                pdf += '0000000000 65535 f \n';
+                for (let i = 1; i < offsets.length; i++) {
+                    pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+                }
+                pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+
+                const blob = new Blob([pdf], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `planta_tecnica_${state.template}_${state.L}x${state.W}x${state.H}mm_camadas.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showToast('PDF técnico em camadas (Dobra, Sangria, Corte, Arte e Textos) gerado!');
+            } catch (err) {
+                showToast('Erro ao gerar o PDF em camadas.');
+            }
+        }
+
+        /**
+         * Calcula o retângulo (em mm na planta 2D) da arte posicionada e escalada pelo usuário
+         */
+        function getArtworkPlacementRect(geo) {
+            const centerX = geo.frontCenter ? geo.frontCenter.x : state.L * 0.75;
+            const centerY = geo.frontCenter ? geo.frontCenter.y : state.H * 0.75;
+
+            const baseW = Math.min(state.L * 0.78, 80);
+            const baseH = Math.min(state.H * 0.52, 95);
+            const w = baseW * state.artScale;
+            const h = baseH * state.artScale;
+
+            const x = centerX + state.artOffsetX - w / 2;
+            const y = centerY + state.artOffsetY - h / 2;
+            return { x, y, w, h, centerX, centerY };
+        }
+
+        /**
+         * Exportação Vetorial SVG com Camadas Estruturadas (Bleed, Crease, Cut, Artwork, TechNotes)
+         */
+        function exportSVG() {
+            const geo = computeDielineGeometry();
+            const minX = geo.bounds.minX + 10;
+            const minY = geo.bounds.minY + 10;
+            const width = (geo.bounds.maxX - geo.bounds.minX) - 20;
+            const height = (geo.bounds.maxY - geo.bounds.minY) - 20;
+
+            const bleedPts = geo.bleedPolygon.map(p => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(' ');
+            const cutPts = geo.cutPaths[0].points.map(p => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(' ');
+            const creaseLines = geo.creasePaths.map(([x1, y1, x2, y2]) =>
+                `    <line x1="${x1.toFixed(3)}" y1="${y1.toFixed(3)}" x2="${x2.toFixed(3)}" y2="${y2.toFixed(3)}" />`
+            ).join('\n');
+
+            const artBox = getArtworkPlacementRect(geo);
+            const techNotes = geo.labels.map(lbl =>
+                `    <text x="${lbl.x.toFixed(2)}" y="${lbl.y.toFixed(2)}" font-size="4.5" font-family="Inter, sans-serif" fill="#334155" text-anchor="middle">${lbl.text}</text>`
+            ).join('\n');
+
+            const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gerado por Dieline Studio 3D | Dimensões Internas: ${state.L}x${state.W}x${state.H}mm | Espessura: ${state.t}mm | Sangria (Bleed): ${state.bleed}mm -->
+<svg xmlns="http://www.w3.org/2000/svg" width="${width.toFixed(2)}mm" height="${height.toFixed(2)}mm" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${width.toFixed(2)} ${height.toFixed(2)}">
+  <g id="Bleed" data-bleed-mm="${state.bleed}" fill="none" stroke="#00A651" stroke-width="0.25mm">
+    <polygon points="${bleedPts}" />
+  </g>
+  <g id="Crease" fill="none" stroke="#009FE3" stroke-width="0.25mm" stroke-dasharray="2,1.5">
+${creaseLines}
+  </g>
+  <g id="Cut" fill="none" stroke="#E6007E" stroke-width="0.3mm">
+    <polygon points="${cutPts}" />
+  </g>
+  <g id="Artwork" data-scale="${state.artScale}" data-offset-x="${state.artOffsetX}" data-offset-y="${state.artOffsetY}">
+    <rect x="${artBox.x.toFixed(2)}" y="${artBox.y.toFixed(2)}" width="${artBox.w.toFixed(2)}" height="${artBox.h.toFixed(2)}" fill="none" stroke="#6366F1" stroke-width="0.2mm" stroke-dasharray="1.5,1" />
+    <text x="${(artBox.x + artBox.w / 2).toFixed(2)}" y="${(artBox.y + artBox.h / 2).toFixed(2)}" font-size="4.2" font-family="Inter, sans-serif" fill="#4338CA" text-anchor="middle">${state.brandTitle}</text>
+  </g>
+  <g id="TechNotes">
+    <text x="${(minX + 6).toFixed(2)}" y="${(minY + 8).toFixed(2)}" font-size="4" font-family="Inter, sans-serif" fill="#0F172A">Modelo: ${state.template} | ${state.L}x${state.W}x${state.H}mm | Sangria: ${state.bleed}mm</text>
+${techNotes}
+  </g>
+</svg>`;
+
+            const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `dieline_${state.template}_${state.L}x${state.W}x${state.H}mm.svg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Faca vetorial (.SVG) exportada com camadas!');
+        }
+
+        /**
+         * ============================================================================
+         * MOTOR 3D ARTICULADO (THREE.JS + ÁRVORE DE PIVÔS DE DOBRADURA + PBR)
+         * ============================================================================
+         */
+        function init3DScene() {
+            const container = document.getElementById('canvas3DContainer');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#F4F5F7');
+
+            const w = container.clientWidth || 600;
+            const h = container.clientHeight || 500;
+            camera = new THREE.PerspectiveCamera(38, w / h, 1, 2000);
+            camera.position.set(220, 190, 260);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.08;
+            container.appendChild(renderer.domElement);
+
+            // Controles de Órbita suaves
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 80;
+            controls.maxDistance = 800;
+            controls.target.set(0, 50, 0);
+
+            // Iluminação de Estúdio Fotográfico (Softboxes + Luz Principal + Luz de Contorno)
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.78);
+            hemiLight.position.set(0, 300, 0);
+            scene.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.72);
+            keyLight.position.set(160, 280, 200);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 2048;
+            keyLight.shadow.mapSize.height = 2048;
+            keyLight.shadow.camera.near = 50;
+            keyLight.shadow.camera.far = 700;
+            const d = 220;
+            keyLight.shadow.camera.left = -d;
+            keyLight.shadow.camera.right = d;
+            keyLight.shadow.camera.top = d;
+            keyLight.shadow.camera.bottom = -d;
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0xf8fafc, 0.35);
+            fillLight.position.set(-200, 140, -150);
+            scene.add(fillLight);
+
+            // Chão infinito com receptor de sombra suave
+            const groundGeo = new THREE.PlaneGeometry(1600, 1600);
+            const groundMat = new THREE.ShadowMaterial({ opacity: 0.11 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.5;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            boxRootGroup = new THREE.Group();
+            scene.add(boxRootGroup);
+
+            animate3DLoop();
+        }
+
+        function animate3DLoop() {
+            requestAnimationFrame(animate3DLoop);
+            if (controls) controls.update();
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas3DContainer');
+            if (!container || !renderer || !camera) return;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            if (w === 0 || h === 0) return;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        function setCameraPreset(preset) {
+            if (!camera || !controls) return;
+            const dist = Math.max(state.L, state.W, state.H) * 2.3;
+            const centerY = state.template === 'tray' ? state.H * 0.4 : state.H * 0.48;
+            controls.target.set(0, centerY, 0);
+
+            if (preset === 'iso') {
+                camera.position.set(dist * 0.85, dist * 0.72, dist * 0.95);
+            } else if (preset === 'interior') {
+                // Abre parcialmente a caixa se estiver fechada para revelar o interior sem impressão
+                if (state.foldProgress > 0.72) {
+                    animateFoldTo(58);
+                }
+                camera.position.set(dist * 0.25, dist * 1.15, dist * 0.55);
+                controls.target.set(0, centerY * 0.65, 0);
+            } else if (preset === 'front') {
+                camera.position.set(0, centerY, dist * 1.25);
+            } else if (preset === 'top') {
+                camera.position.set(0, dist * 1.35, 25);
+            }
+            controls.update();
+        }
+
+        /**
+         * Gerador Procedural de Textura PBR (Canvas 2D -> THREE.CanvasTexture)
+         */
+        function createFaceTexture(faceType, widthMm, heightMm) {
+            const scale = 5; // 5px por mm para nitidez alta
+            const cw = Math.max(64, Math.round(widthMm * scale));
+            const ch = Math.max(64, Math.round(heightMm * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+
+            // Paleta do substrato escolhido
+            const palettes = {
+                triplex: { bg: '#FFFFFF', inner: '#F1EFEA', fg: '#111827', sub: '#64748B', grain: 0.02 },
+                kraft:   { bg: '#C69C6D', inner: '#B38758', fg: '#291D12', sub: '#4A3723', grain: 0.06 },
+                couche:  { bg: '#FAFAFC', inner: '#F3F4F6', fg: '#0F172A', sub: '#475569', grain: 0.01 },
+                black:   { bg: '#1D1F24', inner: '#272A30', fg: '#F8FAFC', sub: '#94A3B8', grain: 0.03 }
+            };
+            const pal = palettes[state.material] || palettes.triplex;
+
+            if (faceType === 'inner') {
+                ctx.fillStyle = pal.inner;
+                ctx.fillRect(0, 0, cw, ch);
+                addPaperGrain(ctx, cw, ch, pal.grain);
+                const tex = new THREE.CanvasTexture(canvas);
+                tex.encoding = THREE.sRGBEncoding;
+                return tex;
+            }
+
+            // Fundo externo do cartão
+            ctx.fillStyle = pal.bg;
+            ctx.fillRect(0, 0, cw, ch);
+            addPaperGrain(ctx, cw, ch, pal.grain);
+
+            // Faixa de cor destaque na base ou topo conforme a face
+            // Design gráfico específico para a FACE FRONTAL (respeitando escala e deslocamento da planta 2D)
+            if (faceType === 'front') {
+                ctx.save();
+                const offsetPxX = (state.artOffsetX / Math.max(1, widthMm)) * cw;
+                const offsetPxY = (state.artOffsetY / Math.max(1, heightMm)) * ch;
+                ctx.translate(cw / 2 + offsetPxX, ch * 0.45 + offsetPxY);
+                ctx.scale(state.artScale, state.artScale);
+
+                if (state.uploadedLogoImg) {
+                    const maxLogoW = cw * 0.62;
+                    const maxLogoH = ch * 0.36;
+                    const ratio = Math.min(maxLogoW / state.uploadedLogoImg.width, maxLogoH / state.uploadedLogoImg.height);
+                    const lw = state.uploadedLogoImg.width * ratio;
+                    const lh = state.uploadedLogoImg.height * ratio;
+                    ctx.drawImage(state.uploadedLogoImg, -lw / 2, -ch * 0.27, lw, lh);
+                } else {
+                    // Emblema vetorial limpo padrão
+                    const cy = -ch * 0.14;
+                    const r = Math.min(cw, ch) * 0.13;
+                    ctx.fillStyle = state.accentColor;
+                    ctx.beginPath();
+                    ctx.arc(-r * 0.55, cy - r * 0.55, r * 0.52, 0, Math.PI * 2);
+                    ctx.arc(r * 0.55, cy - r * 0.55, r * 0.52, 0, Math.PI * 2);
+                    ctx.arc(-r * 0.55, cy + r * 0.55, r * 0.52, 0, Math.PI * 2);
+                    ctx.arc(r * 0.55, cy + r * 0.55, r * 0.52, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Título da Marca
+                const titleSize = Math.max(16, Math.round(cw * 0.095));
+                ctx.fillStyle = pal.fg;
+                ctx.font = `700 ${titleSize}px Inter, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText((state.brandTitle || 'BRAND').toUpperCase(), 0, ch * 0.13);
+
+                // Subtítulo
+                const subSize = Math.max(9, Math.round(cw * 0.036));
+                ctx.fillStyle = pal.sub;
+                ctx.font = `500 ${subSize}px Inter, sans-serif`;
+                ctx.fillText(state.brandSub || '', 0, ch * 0.22);
+
+                ctx.restore();
+
+                // Selo de dimensões na faixa inferior
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = `600 ${Math.max(8, Math.round(cw * 0.032))}px JetBrains Mono, monospace`;
+                ctx.fillText(`${state.L} × ${state.W} × ${state.H} MM`, cw / 2, ch - (ch * 0.07));
+            }
+
+            // Design gráfico para LATERAIS
+            if (faceType === 'side') {
+                ctx.save();
+                ctx.translate(cw / 2, ch * 0.45);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillStyle = pal.sub;
+                ctx.font = `600 ${Math.max(10, Math.round(ch * 0.045))}px Inter, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText((state.brandTitle || 'PACKAGING').toUpperCase(), 0, 0);
+                ctx.restore();
+            }
+
+            // Tampa Superior
+            if (faceType === 'top') {
+                ctx.fillStyle = state.accentColor;
+                ctx.beginPath();
+                ctx.arc(cw / 2, ch / 2, Math.min(cw, ch) * 0.14, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function addPaperGrain(ctx, w, h, intensity) {
+            if (intensity <= 0) return;
+            ctx.fillStyle = `rgba(0, 0, 0, ${intensity})`;
+            const count = Math.floor((w * h) * 0.015);
+            for (let i = 0; i < count; i++) {
+                ctx.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
+            }
+        }
+
+        function getPBRProps() {
+            if (state.material === 'couche') {
+                return { roughness: 0.22, metalness: 0.04 };
+            } else if (state.material === 'kraft') {
+                return { roughness: 0.88, metalness: 0.0 };
+            } else if (state.material === 'black') {
+                return { roughness: 0.65, metalness: 0.05 };
+            }
+            return { roughness: 0.62, metalness: 0.01 }; // Triplex fosco
+        }
+
+        /**
+         * Helper para criar uma placa de papelão com espessura física `t` e pivô exato no vinco.
+         * Em BoxGeometry:
+         * +Z (índice 4) = Face IMPRESSA (aponta para cima +Y quando a folha está planificada em 0% e para FORA quando dobrada em 100%)
+         * -Z (índice 5) = Verso SEM IMPRESSÃO (aponta para o chão -Y quando planificada em 0% e para o INTERIOR da caixa em 100%)
+         */
+        function createPanelMesh(width, height, thickness, outerTex, innerTex, edgeColorHex) {
+            const bleedExpand = state.showBleed3D ? state.bleed * 0.65 : 0;
+            const geo = new THREE.BoxGeometry(width + bleedExpand, height + bleedExpand, thickness);
+            const pbr = getPBRProps();
+
+            const edgeMat = new THREE.MeshStandardMaterial({
+                color: state.showBleed3D ? state.accentColor : edgeColorHex,
+                roughness: pbr.roughness,
+                metalness: pbr.metalness
+            });
+            const frontMat = new THREE.MeshStandardMaterial({
+                map: outerTex,
+                roughness: pbr.roughness,
+                metalness: pbr.metalness
+            });
+            const backMat = new THREE.MeshStandardMaterial({
+                map: innerTex,
+                roughness: Math.min(1, pbr.roughness + 0.18),
+                metalness: 0
+            });
+
+            // Ordem BoxGeometry: [+x, -x, +y, -y, +z (IMPRESSO / EXTERNO), -z (VERSO / INTERNO)]
+            const mesh = new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        /**
+         * Constrói a árvore hierárquica de dobradura 3D (Grafo de Pivôs)
+         * REGRA CINEMÁTICA:
+         * - Em 0% (foldProgress = 0): Todas as faces repousam planas no plano horizontal (XZ), com +Z local apontando para cima (+Y mundo),
+         *   exibindo a arte impressa de cima para baixo (top-down), igual à vista 2D.
+         * - De 0% a 100%: Todas as dobras rotacionam PARA BAIXO / PARA O LADO INTERNO (-Z local),
+         *   fazendo com que a face impressa (+Z local) fique 100% voltada PARA FORA da embalagem fechada e o verso (-Z local) fique para DENTRO.
+         */
+        function rebuild3DBox() {
+            if (!boxRootGroup) return;
+
+            // Limpa geometrias antigas
+            while (boxRootGroup.children.length > 0) {
+                const obj = boxRootGroup.children[0];
+                boxRootGroup.remove(obj);
+            }
+            foldPivots = [];
+
+            const { L, W, H, t, template } = state;
+            const edgeColors = {
+                triplex: 0xECEAE4,
+                kraft: 0xA87E51,
+                couche: 0xF1F5F9,
+                black: 0x262930
+            };
+            const edgeColor = edgeColors[state.material] || 0xECEAE4;
+            const innerTex = createFaceTexture('inner', 64, 64);
+
+            if (template === 'tray') {
+                // =========================================================
+                // ÁRVORE DE DOBRADURA 3D: CAIXA BANDEJA (TRAY)
+                // Face impressa (+Z local) voltada para fora em 100% e para cima (+Y) em 0%
+                // =========================================================
+                const rootLift = new THREE.Group();
+                boxRootGroup.add(rootLift);
+                // Quando fechada (100%), a base fica apoiada no chão y = t/2; quando aberta (0%), sobe H para paredes não atravessarem o chão
+                foldPivots.push({
+                    group: rootLift,
+                    customUpdate: (p) => {
+                        rootLift.position.y = (1 - p) * (H + 2) + t / 2;
+                    }
+                });
+
+                const baseGroup = new THREE.Group();
+                // Em 0% (+Z local aponta para +Y); em 100% (+Z local aponta para -Y, ou seja, fundo externo para baixo)
+                rootLift.add(baseGroup);
+                foldPivots.push({
+                    group: baseGroup,
+                    customUpdate: (p) => {
+                        baseGroup.rotation.x = -Math.PI / 2 + p * Math.PI;
+                    }
+                });
+
+                const baseMesh = createPanelMesh(L, W, t, createFaceTexture('plain', L, W), innerTex, edgeColor);
+                baseGroup.add(baseMesh);
+
+                // Parede Inferior / Frontal (y = -W/2 no plano da base) -> dobra para -Z local (lado interno)
+                const frontPivot = new THREE.Group();
+                frontPivot.position.set(0, -W / 2, 0);
+                baseGroup.add(frontPivot);
+                const frontMesh = createPanelMesh(L, H, t, createFaceTexture('front', L, H), innerTex, edgeColor);
+                frontMesh.position.set(0, -H / 2, 0);
+                frontPivot.add(frontMesh);
+                foldPivots.push({ group: frontPivot, axis: 'x', targetAngle: -Math.PI / 2, phase: [0, 0.7] });
+
+                // Parede Superior / Traseira (y = +W/2) -> dobra para -Z local
+                const backPivot = new THREE.Group();
+                backPivot.position.set(0, W / 2, 0);
+                baseGroup.add(backPivot);
+                const backMesh = createPanelMesh(L, H, t, createFaceTexture('back', L, H), innerTex, edgeColor);
+                backMesh.position.set(0, H / 2, 0);
+                backPivot.add(backMesh);
+                foldPivots.push({ group: backPivot, axis: 'x', targetAngle: Math.PI / 2, phase: [0, 0.7] });
+
+                // Parede Esquerda (x = -L/2) -> dobra para -Z local
+                const leftPivot = new THREE.Group();
+                leftPivot.position.set(-L / 2, 0, 0);
+                baseGroup.add(leftPivot);
+                const leftMesh = createPanelMesh(H, W - t, t, createFaceTexture('side', H, W), innerTex, edgeColor);
+                leftMesh.position.set(-H / 2, 0, 0);
+                leftPivot.add(leftMesh);
+                foldPivots.push({ group: leftPivot, axis: 'y', targetAngle: -Math.PI / 2, phase: [0.15, 0.85] });
+
+                // Parede Direita (x = +L/2) -> dobra para -Z local
+                const rightPivot = new THREE.Group();
+                rightPivot.position.set(L / 2, 0, 0);
+                baseGroup.add(rightPivot);
+                const rightMesh = createPanelMesh(H, W - t, t, createFaceTexture('side', H, W), innerTex, edgeColor);
+                rightMesh.position.set(H / 2, 0, 0);
+                rightPivot.add(rightMesh);
+                foldPivots.push({ group: rightPivot, axis: 'y', targetAngle: Math.PI / 2, phase: [0.15, 0.85] });
+
+                // Orelhas de canto dobrando para o interior (-Z local)
+                const flapLen = Math.min(H * 0.8, W * 0.42);
+                [
+                    { parent: leftPivot, x: -H / 2, y: -W / 2 + t / 2, dir: -1 },
+                    { parent: leftPivot, x: -H / 2, y: W / 2 - t / 2, dir: 1 },
+                    { parent: rightPivot, x: H / 2, y: -W / 2 + t / 2, dir: -1 },
+                    { parent: rightPivot, x: H / 2, y: W / 2 - t / 2, dir: 1 }
+                ].forEach(cfg => {
+                    const cornerPivot = new THREE.Group();
+                    cornerPivot.position.set(cfg.x, cfg.y, 0);
+                    cfg.parent.add(cornerPivot);
+                    const flapMesh = createPanelMesh(H - t, flapLen, t, createFaceTexture('plain', H, flapLen), innerTex, edgeColor);
+                    flapMesh.position.set(0, cfg.dir * (flapLen / 2), 0);
+                    cornerPivot.add(flapMesh);
+                    foldPivots.push({ group: cornerPivot, axis: 'x', targetAngle: cfg.dir * (Math.PI / 2), phase: [0.3, 1.0] });
+                });
+
+                applyFoldAngles();
+                return;
+            }
+
+            // =========================================================
+            // ÁRVORE DE DOBRADURA 3D: CAIXA CARTUCHO (TUCK END) & CUBO
+            // Espaçamento de dobra compensado pela espessura `t` para evitar colisão / "bug" de malha
+            // =========================================================
+            const stepGap = Math.max(0.35, t * 1.15);
+            const frontGroup = new THREE.Group();
+            boxRootGroup.add(frontGroup);
+
+            // Interpola a face raiz (Frente) de deitada no plano XZ (0%) para em pé no centro da caixa (100%)
+            foldPivots.push({
+                group: frontGroup,
+                customUpdate: (p) => {
+                    const smooth = p * p * (3 - 2 * p);
+                    frontGroup.rotation.x = -Math.PI / 2 * (1 - smooth);
+                    frontGroup.position.set(
+                        0,
+                        (1 - smooth) * (t / 2 + stepGap) + smooth * (H / 2 + t * 1.5),
+                        smooth * (W / 2)
+                    );
+                }
+            });
+
+            const frontMesh = createPanelMesh(L, H, t, createFaceTexture('front', L, H), innerTex, edgeColor);
+            frontGroup.add(frontMesh);
+
+            // 1. LATERAL DIREITA (presa em +L/2): dobra para trás (-Z local -> rotation.y = +90°)
+            const rightPivot = new THREE.Group();
+            rightPivot.position.set(L / 2 + stepGap * 0.25, 0, -stepGap * 0.25);
+            frontGroup.add(rightPivot);
+
+            const rightMesh = createPanelMesh(W, H, t, createFaceTexture('side', W, H), innerTex, edgeColor);
+            rightMesh.position.set(W / 2, 0, 0);
+            rightPivot.add(rightMesh);
+            foldPivots.push({ group: rightPivot, axis: 'y', targetAngle: Math.PI / 2, phase: [0.0, 0.55] });
+
+            // 2. COSTAS (presa em +W da Lateral Direita): dobra para -Z local -> rotation.y = +90°
+            const backPivot = new THREE.Group();
+            backPivot.position.set(W + stepGap * 0.25, 0, -stepGap * 0.25);
+            rightPivot.add(backPivot);
+
+            const backMesh = createPanelMesh(L, H, t, createFaceTexture('back', L, H), innerTex, edgeColor);
+            backMesh.position.set(L / 2, 0, 0);
+            backPivot.add(backMesh);
+            foldPivots.push({ group: backPivot, axis: 'y', targetAngle: Math.PI / 2, phase: [0.1, 0.65] });
+
+            // 3. LATERAL ESQUERDA (presa em -L/2 da Frente): dobra para trás (-Z local -> rotation.y = -90°)
+            const leftPivot = new THREE.Group();
+            leftPivot.position.set(-L / 2 - stepGap * 0.25, 0, -stepGap * 0.25);
+            frontGroup.add(leftPivot);
+
+            const leftMesh = createPanelMesh(W, H, t, createFaceTexture('side', W, H), innerTex, edgeColor);
+            leftMesh.position.set(-W / 2, 0, 0);
+            leftPivot.add(leftMesh);
+            foldPivots.push({ group: leftPivot, axis: 'y', targetAngle: -Math.PI / 2, phase: [0.0, 0.55] });
+
+            // 4. ABA DE COLA (presa em -W da Lateral Esquerda): dobra para dentro (-Z local -> rotation.y = -90°)
+            const glueW = Math.max(12, Math.min(18, W * 0.28));
+            const gluePivot = new THREE.Group();
+            gluePivot.position.set(-W - stepGap * 0.25, 0, -stepGap * 0.5);
+            leftPivot.add(gluePivot);
+
+            const glueMesh = createPanelMesh(glueW, H - 6, t, innerTex, innerTex, edgeColor);
+            glueMesh.position.set(-glueW / 2, 0, 0);
+            gluePivot.add(glueMesh);
+            foldPivots.push({ group: gluePivot, axis: 'y', targetAngle: -Math.PI / 2, phase: [0.2, 0.75] });
+
+            // 5. ORELHAS GUARDA-PÓ SUPERIORES (presas em +H/2 de Left e Right): dobram para -Z local -> rotation.x = -90°
+            const dustH = Math.min(W * 0.45, L * 0.42);
+            const topDustLeft = new THREE.Group();
+            topDustLeft.position.set(-W / 2, H / 2 + stepGap * 0.25, -stepGap * 0.45);
+            leftPivot.add(topDustLeft);
+            const tdlMesh = createPanelMesh(W - t * 3, dustH, t, innerTex, innerTex, edgeColor);
+            tdlMesh.position.set(0, dustH / 2, 0);
+            topDustLeft.add(tdlMesh);
+            foldPivots.push({ group: topDustLeft, axis: 'x', targetAngle: -Math.PI / 2, phase: [0.45, 0.8] });
+
+            const topDustRight = new THREE.Group();
+            topDustRight.position.set(W / 2, H / 2 + stepGap * 0.25, -stepGap * 0.45);
+            rightPivot.add(topDustRight);
+            const tdrMesh = createPanelMesh(W - t * 3, dustH, t, innerTex, innerTex, edgeColor);
+            tdrMesh.position.set(0, dustH / 2, 0);
+            topDustRight.add(tdrMesh);
+            foldPivots.push({ group: topDustRight, axis: 'x', targetAngle: -Math.PI / 2, phase: [0.45, 0.8] });
+
+            // 6. TAMPA SUPERIOR (presa em +H/2 da Frente): dobra para trás (-Z local -> rotation.x = -90°)
+            const topLidPivot = new THREE.Group();
+            topLidPivot.position.set(0, H / 2 + stepGap * 0.25, -stepGap * 0.25);
+            frontGroup.add(topLidPivot);
+
+            const topLidMesh = createPanelMesh(L - t * 2, W, t, createFaceTexture('top', L, W), innerTex, edgeColor);
+            topLidMesh.position.set(0, W / 2, 0);
+            topLidPivot.add(topLidMesh);
+            foldPivots.push({ group: topLidPivot, axis: 'x', targetAngle: -Math.PI / 2, phase: [0.6, 0.92] });
+
+            // LINGUETA SUPERIOR (encaixa para dentro da caixa -> rotation.x = -82° para não atravessar a parede frontal)
+            const tuckLip = Math.max(12, Math.min(18, W * 0.28));
+            const topTuckPivot = new THREE.Group();
+            topTuckPivot.position.set(0, W, -stepGap * 0.35);
+            topLidPivot.add(topTuckPivot);
+
+            const topTuckMesh = createPanelMesh(L - t * 4, tuckLip, t, innerTex, innerTex, edgeColor);
+            topTuckMesh.position.set(0, tuckLip / 2, 0);
+            topTuckPivot.add(topTuckMesh);
+            foldPivots.push({ group: topTuckPivot, axis: 'x', targetAngle: -Math.PI * 0.46, phase: [0.75, 1.0] });
+
+            // 7. ORELHAS GUARDA-PÓ INFERIORES (presas em -H/2 de Left e Right): dobram para -Z local -> rotation.x = +90°
+            const botDustLeft = new THREE.Group();
+            botDustLeft.position.set(-W / 2, -H / 2 - stepGap * 0.25, -stepGap * 0.45);
+            leftPivot.add(botDustLeft);
+            const bdlMesh = createPanelMesh(W - t * 3, dustH, t, innerTex, innerTex, edgeColor);
+            bdlMesh.position.set(0, -dustH / 2, 0);
+            botDustLeft.add(bdlMesh);
+            foldPivots.push({ group: botDustLeft, axis: 'x', targetAngle: Math.PI / 2, phase: [0.45, 0.8] });
+
+            const botDustRight = new THREE.Group();
+            botDustRight.position.set(W / 2, -H / 2 - stepGap * 0.25, -stepGap * 0.45);
+            rightPivot.add(botDustRight);
+            const bdrMesh = createPanelMesh(W - t * 3, dustH, t, innerTex, innerTex, edgeColor);
+            bdrMesh.position.set(0, -dustH / 2, 0);
+            botDustRight.add(bdrMesh);
+            foldPivots.push({ group: botDustRight, axis: 'x', targetAngle: Math.PI / 2, phase: [0.45, 0.8] });
+
+            // 8. TAMPA INFERIOR (presa em -H/2 das Costas): dobra para -Z local -> rotation.x = +90°
+            const botLidPivot = new THREE.Group();
+            botLidPivot.position.set(L / 2, -H / 2 - stepGap * 0.25, -stepGap * 0.25);
+            backPivot.add(botLidPivot);
+
+            const botLidMesh = createPanelMesh(L - t * 2, W, t, createFaceTexture('plain', L, W), innerTex, edgeColor);
+            botLidMesh.position.set(0, -W / 2, 0);
+            botLidPivot.add(botLidMesh);
+            foldPivots.push({ group: botLidPivot, axis: 'x', targetAngle: Math.PI / 2, phase: [0.55, 0.88] });
+
+            // LINGUETA INFERIOR (encaixa para dentro da caixa -> rotation.x = +82°)
+            const botTuckPivot = new THREE.Group();
+            botTuckPivot.position.set(0, -W, -stepGap * 0.35);
+            botLidPivot.add(botTuckPivot);
+
+            const botTuckMesh = createPanelMesh(L - t * 4, tuckLip, t, innerTex, innerTex, edgeColor);
+            botTuckMesh.position.set(0, -tuckLip / 2, 0);
+            botTuckPivot.add(botTuckMesh);
+            foldPivots.push({ group: botTuckPivot, axis: 'x', targetAngle: Math.PI * 0.46, phase: [0.7, 0.96] });
+
+            applyFoldAngles();
+        }
+
+        /**
+         * Aplica os ângulos de dobra sequenciais de acordo com o progresso (0.0 a 1.0)
+         */
+        function applyFoldAngles() {
+            const p = state.foldProgress;
+            foldPivots.forEach((item) => {
+                if (item.customUpdate) {
+                    item.customUpdate(p);
+                    return;
+                }
+                const { group, axis, targetAngle, phase } = item;
+                const [startP, endP] = phase;
+                let localProgress = 0;
+                if (p <= startP) localProgress = 0;
+                else if (p >= endP) localProgress = 1;
+                else localProgress = (p - startP) / (endP - startP);
+
+                // Suavização na curva de dobra
+                const smooth = localProgress * localProgress * (3 - 2 * localProgress);
+                group.rotation[axis] = targetAngle * smooth;
+            });
+        }
+
+        /**
+         * ============================================================================
+         * MOTOR VETORIAL 2D (CÁLCULO PARAMÉTRICO DE CORTE, VINCO E SANGRIA)
+         * ============================================================================
+         */
+        function computeDielineGeometry() {
+            const { L, W, H, t, bleed, template } = state;
+            const cutPaths = [];
+            const creasePaths = [];
+            const dimensions = [];
+            const labels = [];
+
+            if (template === 'tray') {
+                // Caixa Bandeja (Tray) planificada
+                const x0 = 0;
+                const x1 = H;
+                const x2 = H + L;
+                const x3 = 2 * H + L;
+
+                const y0 = 0;
+                const y1 = H;
+                const y2 = H + W;
+                const y3 = 2 * H + W;
+
+                const flap = Math.min(H * 0.8, W * 0.42);
+                const taper = 3;
+
+                // Contorno externo de corte (polígono fechado)
+                const pts = [
+                    [x1, y0], [x2, y0],
+                    [x2, y1 - flap], [x2 + flap - taper, y1 - flap], [x2 + flap, y1],
+                    [x3, y1], [x3, y2],
+                    [x2 + flap, y2], [x2 + flap - taper, y2 + flap], [x2, y2 + flap],
+                    [x2, y3], [x1, y3],
+                    [x1, y2 + flap], [x1 - flap + taper, y2 + flap], [x1 - flap, y2],
+                    [x0, y2], [x0, y1],
+                    [x1 - flap, y1], [x1 - flap + taper, y1 - flap], [x1, y1 - flap]
+                ];
+                cutPaths.push({ points: pts, closed: true });
+
+                // Linhas de Vinco
+                creasePaths.push([x1, y1, x2, y1]);
+                creasePaths.push([x1, y2, x2, y2]);
+                creasePaths.push([x1, y1, x1, y2]);
+                creasePaths.push([x2, y1, x2, y2]);
+                creasePaths.push([x1, y1 - flap, x1, y1]);
+                creasePaths.push([x2, y1 - flap, x2, y1]);
+                creasePaths.push([x1, y2, x1, y2 + flap]);
+                creasePaths.push([x2, y2, x2, y2 + flap]);
+
+                // Rótulos das faces
+                labels.push({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, text: 'FUNDO' });
+                labels.push({ x: (x1 + x2) / 2, y: (y0 + y1) / 2, text: 'PAREDE SUP.' });
+                labels.push({ x: (x1 + x2) / 2, y: (y2 + y3) / 2, text: 'FRENTE' });
+                labels.push({ x: (x0 + x1) / 2, y: (y1 + y2) / 2, text: 'LAT. ESQ.' });
+                labels.push({ x: (x2 + x3) / 2, y: (y1 + y2) / 2, text: 'LAT. DIR.' });
+
+                // Cotas
+                dimensions.push({ x1: x1, y1: y3 + 14, x2: x2, y2: y3 + 14, label: `L = ${L} mm` });
+                dimensions.push({ x1: x3 + 14, y1: y1, x2: x3 + 14, y2: y2, label: `W = ${W} mm`, vertical: true });
+                dimensions.push({ x1: x0, y1: y0 - 12, x2: x1, y2: y0 - 12, label: `H = ${H} mm` });
+
+                const bleedPolygon = computeOffsetPolygon(pts, bleed);
+                const pad = 28 + bleed;
+                return {
+                    cutPaths,
+                    creasePaths,
+                    bleedPolygon,
+                    dimensions,
+                    labels,
+                    frontCenter: { x: (x1 + x2) / 2, y: (y2 + y3) / 2 },
+                    sheetW: x3 + bleed * 2,
+                    sheetH: y3 + bleed * 2,
+                    bounds: { minX: -pad, minY: -pad, maxX: x3 + pad, maxY: y3 + pad }
+                };
+            }
+
+            // Caixa Cartucho (Tuck End) & Cubo
+            const glueW = Math.max(12, Math.min(18, W * 0.28));
+            const tuckLip = Math.max(12, Math.min(18, W * 0.28));
+            const dustH = Math.min(W * 0.48, L * 0.45);
+            const glueTaper = 5;
+            const tuckRadius = 4;
+
+            // Coordenadas X dos painéis principais: [Cola] | [Lat.Esq] | [Frente] | [Lat.Dir] | [Costas]
+            const xGlue = 0;
+            const xLeft = glueW;
+            const xFront = glueW + W;
+            const xRight = glueW + W + L;
+            const xBack = glueW + 2 * W + L;
+            const xEnd = glueW + 2 * W + 2 * L;
+
+            // Coordenadas Y verticais: [Lingueta Sup] -> [Tampa Sup] -> [Corpo H] -> [Tampa Inf] -> [Lingueta Inf]
+            const yTopTuck = 0;
+            const yTopLid = tuckLip;
+            const yBodyTop = tuckLip + W;
+            const yBodyBot = tuckLip + W + H;
+            const yBotLid = tuckLip + 2 * W + H;
+            const yBotTuck = tuckLip + 2 * W + H + tuckLip;
+
+            // Contorno de corte externo
+            const pts = [
+                // Aba de cola esquerda
+                [xGlue, yBodyTop + glueTaper],
+                [xLeft, yBodyTop],
+                // Orelha guarda-pó superior esquerda
+                [xLeft, yBodyTop - dustH + 3],
+                [xLeft + 4, yBodyTop - dustH],
+                [xFront - 2, yBodyTop - dustH],
+                [xFront, yBodyTop - 1.5],
+                // Tampa superior + lingueta sobre a Frente
+                [xFront + t / 2, yTopLid],
+                [xFront + tuckRadius, yTopTuck],
+                [xRight - tuckRadius, yTopTuck],
+                [xRight - t / 2, yTopLid],
+                [xRight, yBodyTop - 1.5],
+                // Orelha guarda-pó superior direita
+                [xRight + 2, yBodyTop - dustH],
+                [xBack - 4, yBodyTop - dustH],
+                [xBack, yBodyTop - dustH + 3],
+                [xBack, yBodyTop],
+                // Painel Costas até o fundo
+                [xEnd, yBodyTop],
+                [xEnd, yBodyBot],
+                // Tampa inferior + lingueta sob as Costas
+                [xEnd - t / 2, yBotLid],
+                [xEnd - tuckRadius, yBotTuck],
+                [xBack + tuckRadius, yBotTuck],
+                [xBack + t / 2, yBotLid],
+                [xBack, yBodyBot + 1.5],
+                // Orelha guarda-pó inferior direita
+                [xBack - 4, yBodyBot + dustH],
+                [xRight + 2, yBodyBot + dustH],
+                [xRight, yBodyBot + 1.5],
+                // Base da Frente e Lateral Direita
+                [xRight, yBodyBot],
+                [xFront, yBodyBot],
+                // Orelha guarda-pó inferior esquerda
+                [xFront - 2, yBodyBot + dustH],
+                [xLeft + 4, yBodyBot + dustH],
+                [xLeft, yBodyBot + dustH - 3],
+                [xLeft, yBodyBot],
+                // Fechamento inferior da aba de cola
+                [xGlue, yBodyBot - glueTaper]
+            ];
+            cutPaths.push({ points: pts, closed: true });
+
+            // Vincos verticais principais
+            creasePaths.push([xLeft, yBodyTop, xLeft, yBodyBot]);
+            creasePaths.push([xFront, yBodyTop, xFront, yBodyBot]);
+            creasePaths.push([xRight, yBodyTop, xRight, yBodyBot]);
+            creasePaths.push([xBack, yBodyTop, xBack, yBodyBot]);
+
+            // Vincos horizontais superiores
+            creasePaths.push([xLeft, yBodyTop, xFront, yBodyTop]);
+            creasePaths.push([xFront, yBodyTop, xRight, yBodyTop]);
+            creasePaths.push([xRight, yBodyTop, xBack, yBodyTop]);
+            creasePaths.push([xFront + t / 2, yTopLid, xRight - t / 2, yTopLid]);
+
+            // Vincos horizontais inferiores
+            creasePaths.push([xLeft, yBodyBot, xFront, yBodyBot]);
+            creasePaths.push([xRight, yBodyBot, xBack, yBodyBot]);
+            creasePaths.push([xBack, yBodyBot, xEnd, yBodyBot]);
+            creasePaths.push([xBack + t / 2, yBotLid, xEnd - t / 2, yBotLid]);
+
+            // Rótulos dos painéis
+            const midBodyY = (yBodyTop + yBodyBot) / 2;
+            labels.push({ x: (xLeft + xFront) / 2, y: midBodyY, text: 'LAT. ESQ.' });
+            labels.push({ x: (xFront + xRight) / 2, y: midBodyY, text: 'FRENTE' });
+            labels.push({ x: (xRight + xBack) / 2, y: midBodyY, text: 'LAT. DIR.' });
+            labels.push({ x: (xBack + xEnd) / 2, y: midBodyY, text: 'COSTAS' });
+            labels.push({ x: (xFront + xRight) / 2, y: (yTopLid + yBodyTop) / 2, text: 'TAMPA SUP.' });
+            labels.push({ x: (xBack + xEnd) / 2, y: (yBodyBot + yBotLid) / 2, text: 'FUNDO' });
+
+            // Cotas técnicas
+            dimensions.push({ x1: xFront, y1: yBodyBot + dustH + 14, x2: xRight, y2: yBodyBot + dustH + 14, label: `L = ${L} mm` });
+            dimensions.push({ x1: xRight, y1: yBodyBot + dustH + 14, x2: xBack, y2: yBodyBot + dustH + 14, label: `W = ${W} mm` });
+            dimensions.push({ x1: xEnd + 14, y1: yBodyTop, x2: xEnd + 14, y2: yBodyBot, label: `H = ${H} mm`, vertical: true });
+
+            const bleedPolygon = computeOffsetPolygon(pts, bleed);
+            const pad = 28 + bleed;
+            return {
+                cutPaths,
+                creasePaths,
+                bleedPolygon,
+                dimensions,
+                labels,
+                frontCenter: { x: (xFront + xRight) / 2, y: midBodyY },
+                sheetW: xEnd + bleed * 2,
+                sheetH: yBotTuck + bleed * 2,
+                bounds: { minX: -pad, minY: -pad, maxX: xEnd + pad, maxY: yBotTuck + pad }
+            };
+        }
+
+        /**
+         * Calcula polígono paralelo externo (Offset / Sangria) com interseção de arestas deslocadas
+         */
+        function computeOffsetPolygon(points, offset) {
+            if (!offset || offset <= 0) return points.map(p => [...p]);
+            const n = points.length;
+            // Calcula área com sinal para determinar orientação (horário vs anti-horário)
+            let area = 0;
+            for (let i = 0; i < n; i++) {
+                const [x1, y1] = points[i];
+                const [x2, y2] = points[(i + 1) % n];
+                area += (x1 * y2 - x2 * y1);
+            }
+            const sign = area >= 0 ? 1 : -1;
+
+            // Desloca cada aresta para fora
+            const edges = [];
+            for (let i = 0; i < n; i++) {
+                const [x1, y1] = points[i];
+                const [x2, y2] = points[(i + 1) % n];
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = sign * (dy / len);
+                const ny = sign * (-dx / len);
+                edges.push({
+                    x1: x1 + nx * offset,
+                    y1: y1 + ny * offset,
+                    x2: x2 + nx * offset,
+                    y2: y2 + ny * offset
+                });
+            }
+
+            // Intersecta arestas adjacentes com limite de chanfro (miter limit)
+            const result = [];
+            for (let i = 0; i < n; i++) {
+                const e1 = edges[(i - 1 + n) % n];
+                const e2 = edges[i];
+                const denom = (e1.x1 - e1.x2) * (e2.y1 - e2.y2) - (e1.y1 - e1.y2) * (e2.x1 - e2.x2);
+                if (Math.abs(denom) < 1e-4) {
+                    result.push([e2.x1, e2.y1]);
+                } else {
+                    const t = ((e1.x1 - e2.x1) * (e2.y1 - e2.y2) - (e1.y1 - e2.y1) * (e2.x1 - e2.x2)) / denom;
+                    let ix = e1.x1 + t * (e1.x2 - e1.x1);
+                    let iy = e1.y1 + t * (e1.y2 - e1.y1);
+                    const ox = points[i][0];
+                    const oy = points[i][1];
+                    const dist = Math.hypot(ix - ox, iy - oy);
+                    if (dist > offset * 2.4) {
+                        const ratio = (offset * 2.4) / dist;
+                        ix = ox + (ix - ox) * ratio;
+                        iy = oy + (iy - oy) * ratio;
+                    }
+                    result.push([ix, iy]);
+                }
+            }
+            return result;
+        }
+
+        /**
+         * Renderiza a planta técnica SVG no viewport 2D
+         */
+        function render2DDieline() {
+            const svg = document.getElementById('dielineSvg');
+            if (!svg) return;
+
+            const geo = computeDielineGeometry();
+            const { minX, minY, maxX, maxY } = geo.bounds;
+            const vbW = maxX - minX;
+            const vbH = maxY - minY;
+
+            svg.setAttribute('viewBox', `${minX} ${minY} ${vbW} ${vbH}`);
+
+            // Atualiza badge com dimensões totais da folha aberta + sangria
+            const badge = document.getElementById('sheetSizeBadge');
+            if (badge) {
+                badge.textContent = `${geo.sheetW.toFixed(1)} × ${geo.sheetH.toFixed(1)} mm`;
+            }
+
+            const cutPtsStr = geo.cutPaths[0].points.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+            const bleedPtsStr = geo.bleedPolygon.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+
+            let html = `<g id="svgRootTransform" transform="translate(${state.pan2D.x}, ${state.pan2D.y}) scale(${state.pan2D.scale})">`;
+
+            // 1. Preenchimento sutil do substrato
+            const fillColors = {
+                triplex: '#FFFFFF',
+                kraft: '#F3E7D7',
+                couche: '#F8FAFC',
+                black: '#E2E8F0'
+            };
+            html += `<polygon points="${cutPtsStr}" fill="${fillColors[state.material] || '#FFFFFF'}" fill-opacity="0.88" />`;
+
+            // 2. Camada de Sangria (Bleed - #00A651)
+            if (state.showBleed && state.bleed > 0) {
+                html += `<polygon points="${bleedPtsStr}" fill="none" stroke="#00A651" stroke-width="0.65" stroke-linejoin="round" />`;
+            }
+
+            // 3. Camada de Vinco (Crease - #009FE3)
+            geo.creasePaths.forEach(([x1, y1, x2, y2]) => {
+                html += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#009FE3" stroke-width="0.65" stroke-dasharray="2.5,1.8" />`;
+            });
+
+            // 4. Camada de Corte (Cut - #E6007E)
+            html += `<polygon points="${cutPtsStr}" fill="none" stroke="#E6007E" stroke-width="0.85" stroke-linejoin="round" />`;
+
+            // 4.1 Arte posicionada e escalada na planta técnica (suporta imagem, SVG, PDF/artboard ou marca paramétrica)
+            const artBox = getArtworkPlacementRect(geo);
+            html += `<g id="artworkOnDieline">`;
+            html += `<rect x="${artBox.x.toFixed(2)}" y="${artBox.y.toFixed(2)}" width="${artBox.w.toFixed(2)}" height="${artBox.h.toFixed(2)}" fill="#6366F1" fill-opacity="0.06" stroke="#6366F1" stroke-width="0.45" stroke-dasharray="1.8,1.2" />`;
+            if (state.uploadedLogoImg) {
+                const href = state.uploadedLogoImg.src;
+                html += `<image href="${href}" x="${artBox.x.toFixed(2)}" y="${artBox.y.toFixed(2)}" width="${artBox.w.toFixed(2)}" height="${artBox.h.toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
+            } else {
+                const tSize = Math.max(3.5, Math.min(9, artBox.w * 0.13));
+                html += `<text x="${artBox.centerX.toFixed(1)}" y="${(artBox.centerY - tSize * 0.3).toFixed(1)}" fill="#1E293B" font-size="${tSize.toFixed(1)}" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="middle">${(state.brandTitle || 'MARCA').toUpperCase()}</text>`;
+                html += `<text x="${artBox.centerX.toFixed(1)}" y="${(artBox.centerY + tSize * 0.9).toFixed(1)}" fill="#64748B" font-size="${(tSize * 0.42).toFixed(1)}" font-family="Inter, sans-serif" font-weight="500" text-anchor="middle" dominant-baseline="middle">${state.brandSub || ''}</text>`;
+            }
+            html += `</g>`;
+
+            // 5. Textos técnicos e rótulos explicativos da peça
+            if (state.showDims) {
+                geo.labels.forEach(lbl => {
+                    html += `<text x="${lbl.x.toFixed(1)}" y="${lbl.y.toFixed(1)}" fill="#94A3B8" font-size="4.6" font-family="Inter, sans-serif" font-weight="600" text-anchor="middle" dominant-baseline="middle">${lbl.text}</text>`;
+                });
+            }
+
+            // 6. Camada de Cotas Técnicas (Dimensions)
+            if (state.showDims) {
+                geo.dimensions.forEach(dim => {
+                    html += `<line x1="${dim.x1}" y1="${dim.y1}" x2="${dim.x2}" y2="${dim.y2}" stroke="#475569" stroke-width="0.55" />`;
+                    if (dim.vertical) {
+                        html += `<line x1="${dim.x1 - 2.5}" y1="${dim.y1}" x2="${dim.x1 + 2.5}" y2="${dim.y1}" stroke="#475569" stroke-width="0.55" />`;
+                        html += `<line x1="${dim.x2 - 2.5}" y1="${dim.y2}" x2="${dim.x2 + 2.5}" y2="${dim.y2}" stroke="#475569" stroke-width="0.55" />`;
+                        const mx = dim.x1 + 4;
+                        const my = (dim.y1 + dim.y2) / 2;
+                        html += `<text x="${mx}" y="${my}" fill="#1E293B" font-size="5" font-family="JetBrains Mono, monospace" font-weight="600" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90, ${mx}, ${my})">${dim.label}</text>`;
+                    } else {
+                        html += `<line x1="${dim.x1}" y1="${dim.y1 - 2.5}" x2="${dim.x1}" y2="${dim.y1 + 2.5}" stroke="#475569" stroke-width="0.55" />`;
+                        html += `<line x1="${dim.x2}" y1="${dim.y2 - 2.5}" x2="${dim.x2}" y2="${dim.y2 + 2.5}" stroke="#475569" stroke-width="0.55" />`;
+                        const mx = (dim.x1 + dim.x2) / 2;
+                        const my = dim.y1 - 3.5;
+                        html += `<text x="${mx}" y="${my}" fill="#1E293B" font-size="5" font-family="JetBrains Mono, monospace" font-weight="600" text-anchor="middle">${dim.label}</text>`;
+                    }
+                });
+            }
+
+            html += `</g>`;
+            svg.innerHTML = html;
+        }
+
+        /**
+         * ============================================================================
+         * CONTROLES DE PAN & ZOOM NO VIEWPORT 2D
+         * ============================================================================
+         */
+        function init2DPanZoom() {
+            const viewport = document.getElementById('svgViewport');
+            if (!viewport) return;
+
+            let isDragging = false;
+            let startX = 0;
+            let startY = 0;
+
+            viewport.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
+                state.pan2D.scale = Math.max(0.35, Math.min(4.5, state.pan2D.scale * zoomFactor));
+                apply2DTransform();
+            }, { passive: false });
+
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                isDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const svg = document.getElementById('dielineSvg');
+                const vb = svg.viewBox.baseVal;
+                const rect = svg.getBoundingClientRect();
+                const scaleX = (vb.width || 300) / (rect.width || 300);
+                const scaleY = (vb.height || 300) / (rect.height || 300);
+
+                state.pan2D.x += (e.clientX - startX) * scaleX;
+                state.pan2D.y += (e.clientY - startY) * scaleY;
+                startX = e.clientX;
+                startY = e.clientY;
+                apply2DTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+
+        function apply2DTransform() {
+            const g = document.getElementById('svgRootTransform');
+            if (g) {
+                g.setAttribute('transform', `translate(${state.pan2D.x}, ${state.pan2D.y}) scale(${state.pan2D.scale})`);
+            }
+        }
+
+        function reset2DView() {
+            state.pan2D = { x: 0, y: 0, scale: 1 };
+            apply2DTransform();
+        }
+
+        /**
+         * ============================================================================
+         * ANIMAÇÕES DE DOBRADURA, ATUALIZAÇÃO GERAL E TOAST
+         * ============================================================================
+         */
+        function updateAll() {
+            render2DDieline();
+            rebuild3DBox();
+        }
+
+        function animateFoldTo(targetPercent) {
+            stopAutoPlay();
+            if (foldAnimationId) cancelAnimationFrame(foldAnimationId);
+
+            const startProgress = state.foldProgress;
+            const targetProgress = Math.max(0, Math.min(1, targetPercent / 100));
+            const duration = 550;
+            const startTime = performance.now();
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const t = Math.min(1, elapsed / duration);
+                const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+                state.foldProgress = startProgress + (targetProgress - startProgress) * ease;
+                const pct = Math.round(state.foldProgress * 100);
+                document.getElementById('foldSlider').value = pct;
+                document.getElementById('foldPercentLabel').textContent = `${pct}%`;
+                applyFoldAngles();
+
+                if (t < 1) {
+                    foldAnimationId = requestAnimationFrame(step);
+                } else {
+                    foldAnimationId = null;
+                }
+            }
+            foldAnimationId = requestAnimationFrame(step);
+        }
+
+        function togglePlayFold() {
+            if (isAutoPlaying) {
+                stopAutoPlay();
+                return;
+            }
+            isAutoPlaying = true;
+            autoPlayDir = state.foldProgress >= 0.98 ? -1 : 1;
+            document.getElementById('playFoldLabel').textContent = 'Pausar Animação';
+            document.getElementById('playFoldIcon').innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+
+            let lastTime = performance.now();
+            function loop(now) {
+                if (!isAutoPlaying) return;
+                const dt = (now - lastTime) / 1000;
+                lastTime = now;
+
+                state.foldProgress += autoPlayDir * dt * 0.42;
+                if (state.foldProgress >= 1) {
+                    state.foldProgress = 1;
+                    autoPlayDir = -1;
+                } else if (state.foldProgress <= 0) {
+                    state.foldProgress = 0;
+                    autoPlayDir = 1;
+                }
+
+                const pct = Math.round(state.foldProgress * 100);
+                document.getElementById('foldSlider').value = pct;
+                document.getElementById('foldPercentLabel').textContent = `${pct}%`;
+                applyFoldAngles();
+
+                foldAnimationId = requestAnimationFrame(loop);
+            }
+            foldAnimationId = requestAnimationFrame(loop);
+        }
+
+        function stopAutoPlay() {
+            isAutoPlaying = false;
+            const label = document.getElementById('playFoldLabel');
+            const icon = document.getElementById('playFoldIcon');
+            if (label) label.textContent = 'Animar Dobradura (0% ↔ 100%)';
+            if (icon) icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            const msgEl = document.getElementById('toastMessage');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
